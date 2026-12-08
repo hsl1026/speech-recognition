@@ -3,13 +3,21 @@
 from __future__ import annotations
 
 import asyncio
+import os
+import sys
 import threading
 from pathlib import Path
 
-from ..core.config import Settings
-from ..core.errors import ProviderError
-from ..core.models import Segment, Transcript
-from .base import Capabilities, Provider
+# Windows 下创建符号链接通常需要管理员权限或开发者模式，HuggingFace 本来就会退化成复制；
+# 提前关掉它的软链探测，可以避免在受限目录里探测失败导致模型下载中断。
+# （必须在导入 huggingface_hub 之前设置，它的常量为模块级读取）
+if sys.platform == "win32":
+    os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS", "1")
+
+from ..core.config import Settings  # noqa: E402
+from ..core.errors import ProviderError  # noqa: E402
+from ..core.models import Segment, Transcript  # noqa: E402
+from .base import Capabilities, Provider  # noqa: E402
 
 
 def _looks_like_path(value: str) -> bool:

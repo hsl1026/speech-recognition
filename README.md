@@ -12,7 +12,7 @@
 ```bash
 cd D:\work\back-end\nandou\speech-recognition
 
-# 1. 安装（Python 3.11+）
+# 1. 安装（Python 3.11+）；装不上就直接用 run.py，效果一样
 pip install -e .
 
 # 2. 配置（可选，不配也能用本地模型和 mock）
@@ -20,6 +20,7 @@ copy .env.example .env
 
 # 3. 启动
 python -m speech_compare
+# 或者不安装：python run.py
 # 打开 http://127.0.0.1:8100
 ```
 

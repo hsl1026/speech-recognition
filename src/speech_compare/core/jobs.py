@@ -162,13 +162,14 @@ class JobManager:
                     job.progress = done / max(1, len(job.provider_ids))
 
             report = self._build_report(job, audio_info)
+            # 先落盘再置完成态，避免调用方看到 done 却读不到报告文件
+            (job_dir / "report.json").write_text(
+                json.dumps(report.model_dump(), ensure_ascii=False, indent=2), encoding="utf-8"
+            )
             with self._lock:
                 job.report = report
                 job.status = "done"
                 job.progress = 1.0
-            (job_dir / "report.json").write_text(
-                json.dumps(report.model_dump(), ensure_ascii=False, indent=2), encoding="utf-8"
-            )
         except BadAudioError as exc:
             self._fail(job, str(exc))
         except Exception as exc:  # noqa: BLE001 - 任务失败要落成状态，而不是吞掉
