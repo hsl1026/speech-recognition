@@ -14,6 +14,7 @@ models/
 
 # 工具
 .pytest_cache/
+pytest-tmp/
 .idea/
 .vscode/
 *.log

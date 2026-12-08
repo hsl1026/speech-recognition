@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "speech-compare"
+version = "0.1.0"
+description = "语音识别对比 demo：同一段音频跑本地 Whisper 与多家云 API 并对比"
+requires-python = ">=3.11"
+dependencies = [
+    "flask>=3.0",
+    "httpx>=0.27",
+    "pydantic>=2.6",
+    "pydantic-settings>=2.2",
+    "faster-whisper>=1.0",
+    "av>=12",
+    "numpy>=1.26",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pytest-asyncio>=0.23"]
+
+[project.scripts]
+speech-compare = "speech_compare.__main__:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+speech_compare = ["web/static/*"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+pythonpath = ["src"]
+# 用户临时目录在受约束环境里可能不可写，测试的临时目录由 tests/conftest.py 自建
+addopts = "-p no:cacheprovider"
+markers = ["slow: 需要真实模型或长耗时的测试"]
