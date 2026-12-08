@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import hashlib
+import math
 import wave
 from dataclasses import dataclass
 from pathlib import Path
@@ -141,8 +142,8 @@ def _quietest(energy: Sequence[float], start: float, end: float) -> float:
     """在 [start, end] 区间内找能量最低的窗口，返回其时间点。"""
     if not energy:
         return end
-    lo = max(0, int(start / ENERGY_WINDOW_SECONDS))
-    hi = min(len(energy) - 1, int(end / ENERGY_WINDOW_SECONDS))
+    lo = max(0, math.ceil(start / ENERGY_WINDOW_SECONDS))
+    hi = min(len(energy) - 1, math.floor(end / ENERGY_WINDOW_SECONDS))
     if hi < lo:
         return end
     best = lo
@@ -169,7 +170,8 @@ def plan_chunks(
         target = cursor + max_seconds
         if energy:
             cut = _quietest(energy, cursor + max_seconds * 0.85, min(target, duration))
-            if cut - cursor < max_seconds * 0.5 or cut >= duration:
+            # 切点太靠前会让本段明显偏短，宁可按上限定长切
+            if cut - cursor < max_seconds * 0.85 or cut >= duration:
                 cut = target
         else:
             cut = target
