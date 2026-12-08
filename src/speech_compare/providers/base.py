@@ -8,7 +8,27 @@ from typing import ClassVar
 
 from pydantic import BaseModel, Field
 
+from ..core.errors import ProviderError
 from ..core.models import Transcript
+
+
+def clip(text: str, limit: int = 200) -> str:
+    """错误信息截断，避免把整段 HTML 错误页塞进 UI。"""
+    text = (text or "").strip().replace("\n", " ")
+    return text if len(text) <= limit else text[:limit] + "…"
+
+
+def http_error(response, label: str) -> ProviderError:
+    """把 HTTP 状态码翻译成用户能看懂的 ProviderError，并标注是否值得重试。"""
+    code = response.status_code
+    detail = clip(response.text)
+    if code in (401, 403):
+        return ProviderError(f"{label}鉴权失败（HTTP {code}），请检查密钥与权限：{detail}")
+    if code == 429:
+        return ProviderError(f"{label}触发限流（HTTP 429），稍后重试：{detail}", retryable=True)
+    if code >= 500:
+        return ProviderError(f"{label}服务端错误（HTTP {code}）：{detail}", retryable=True)
+    return ProviderError(f"{label}请求失败（HTTP {code}）：{detail}")
 
 
 class Capabilities(BaseModel):
