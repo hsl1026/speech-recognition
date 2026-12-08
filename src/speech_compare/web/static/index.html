@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>语音识别对比</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <h1>语音识别对比</h1>
+      <p class="sub">同一段音频，同时跑本地 Whisper 与多家云 API</p>
+    </div>
+    <div class="status" id="status">准备就绪</div>
+  </header>
+
+  <main>
+    <section class="panel">
+      <h2>1. 音频</h2>
+      <div id="dropzone" class="dropzone">
+        <input type="file" id="file" accept="audio/*" hidden />
+        <p><strong>拖入音频</strong> 或 <button class="link" id="pick">选择文件</button></p>
+        <p class="hint" id="filehint">支持 wav / mp3 / m4a / flac / ogg / webm，最大 200MB</p>
+      </div>
+
+      <div class="row">
+        <input type="url" id="url" placeholder="或填入音频 URL（http/https）" />
+      </div>
+
+      <div class="row">
+        <button id="record" class="btn">● 开始录音</button>
+        <span class="hint" id="rechint">录音结束后会自动填入</span>
+        <audio id="player" controls hidden></audio>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>2. 引擎与参数</h2>
+      <div class="row wrap">
+        <label>基准
+          <select id="baseline"></select>
+        </label>
+        <label>语言
+          <select id="language">
+            <option value="zh">中文</option>
+            <option value="en">英文</option>
+            <option value="auto">自动</option>
+          </select>
+        </label>
+        <label class="check">
+          <input type="checkbox" id="strip_punct" checked /> 计分时忽略标点
+        </label>
+      </div>
+      <div id="providers" class="providers"></div>
+      <div class="row">
+        <button id="submit" class="btn primary">开始识别</button>
+        <span class="hint" id="submithint"></span>
+      </div>
+    </section>
+
+    <section class="panel" id="progressPanel" hidden>
+      <h2>3. 进度</h2>
+      <ul id="progress" class="progress"></ul>
+    </section>
+
+    <section class="panel" id="resultPanel" hidden>
+      <h2>4. 识别结果</h2>
+      <div id="results" class="results"></div>
+    </section>
+
+    <section class="panel" id="comparePanel" hidden>
+      <h2>5. 对比</h2>
+      <p class="hint">以基准为参考：<span class="legend equal">相同</span>
+        <span class="legend replace">替换</span>
+        <span class="legend delete">漏识</span>
+        <span class="legend insert">多识</span>
+      </p>
+      <div id="compare" class="compare"></div>
+
+      <h3>分段对齐</h3>
+      <div class="tablewrap">
+        <table id="alignment">
+          <thead></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+
+      <div class="row">
+        <button class="btn" id="exportJson">导出 JSON</button>
+        <button class="btn" id="exportCsv">导出 CSV</button>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

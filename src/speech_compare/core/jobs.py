@@ -49,6 +49,7 @@ class Job:
     language: str | None = None
     baseline: str = ""
     provider_ids: list[str] = field(default_factory=list)
+    strip_punct: bool = True
     status: str = "queued"
     progress: float = 0.0
     results: dict[str, ProviderResult] = field(default_factory=dict)
@@ -96,6 +97,7 @@ class JobManager:
         language: str | None = None,
         baseline: str | None = None,
         source: str = "upload",
+        strip_punct: bool = True,
     ) -> Job:
         pending = sum(1 for job in self._jobs.values() if job.status in ("queued", "running"))
         if pending >= self.settings.max_pending_jobs:
@@ -113,6 +115,7 @@ class JobManager:
             language=language or self.settings.language or None,
             baseline=baseline or self.settings.baseline,
             provider_ids=selected,
+            strip_punct=strip_punct,
         )
         with self._lock:
             self._jobs[job.id] = job
@@ -225,7 +228,18 @@ class JobManager:
         started = time.monotonic()
         try:
             transcript = asyncio.run(
-                self._transcribe_all(provider, files, plan, job.language, budget)
+                asyncio.wait_for(
+                    self._transcribe_all(provider, files, plan, job.language), budget
+                )
+            )
+        except (asyncio.TimeoutError, TimeoutError):
+            return ProviderResult(
+                provider=provider.id,
+                status="failed",
+                error=f"总耗时超过 {budget:.0f}s 预算",
+                latency_ms=int((time.monotonic() - started) * 1000),
+                audio_seconds=audio_info.duration_seconds,
+                chunks=len(files),
             )
         except ProviderError as exc:
             return ProviderResult(
@@ -257,7 +271,7 @@ class JobManager:
         )
 
     async def _transcribe_all(
-        self, provider: Provider, files: list[Path], plan: list[Chunk], language, budget: float
+        self, provider: Provider, files: list[Path], plan: list[Chunk], language
     ) -> Transcript:
         texts: list[str] = []
         segments: list[Segment] = []
@@ -304,7 +318,13 @@ class JobManager:
                 if result.provider == baseline or result.status != "ok" or result.transcript is None:
                     continue
                 comparisons.append(
-                    self._compare(baseline_transcript, result.transcript, baseline, result.provider)
+                    self._compare(
+                        baseline_transcript,
+                        result.transcript,
+                        baseline,
+                        result.provider,
+                        strip_punct=job.strip_punct,
+                    )
                 )
             others = {
                 r.provider: r.transcript
@@ -336,11 +356,16 @@ class JobManager:
 
     @staticmethod
     def _compare(
-        baseline: Transcript, other: Transcript, baseline_id: str, other_id: str
+        baseline: Transcript,
+        other: Transcript,
+        baseline_id: str,
+        other_id: str,
+        *,
+        strip_punct: bool = True,
     ) -> PairComparison:
-        cer_result = cer(baseline.text, other.text)
-        wer_result = wer(baseline.text, other.text)
-        ops = diff_ops(baseline.text, other.text)
+        cer_result = cer(baseline.text, other.text, strip_punct=strip_punct)
+        wer_result = wer(baseline.text, other.text, strip_punct=strip_punct)
+        ops = diff_ops(baseline.text, other.text, strip_punct=strip_punct)
         return PairComparison(
             baseline=baseline_id,
             other=other_id,
