@@ -36,11 +36,14 @@
     </section>
 
     <section class="panel">
-      <h2>2. 引擎与参数</h2>
+      <h2>2. 源文本</h2>
+      <textarea id="reference_text" rows="5" placeholder="粘贴这段录音的源文本（参考答案）。各引擎的识别结果都会与它对比计分。"></textarea>
+      <p class="hint">以源文本作为唯一计分参考，不再用某个识别模型的结果作为基准。</p>
+    </section>
+
+    <section class="panel">
+      <h2>3. 引擎与参数</h2>
       <div class="row wrap">
-        <label>基准
-          <select id="baseline"></select>
-        </label>
         <label>语言
           <select id="language">
             <option value="zh">中文</option>
@@ -60,21 +63,21 @@
     </section>
 
     <section class="panel" id="progressPanel" hidden>
-      <h2>3. 进度</h2>
+      <h2>4. 进度</h2>
       <ul id="progress" class="progress"></ul>
     </section>
 
     <section class="panel" id="resultPanel" hidden>
-      <h2>4. 识别结果</h2>
+      <h2>5. 识别结果</h2>
       <div id="results" class="results"></div>
     </section>
 
     <section class="panel" id="comparePanel" hidden>
-      <h2>5. 对比</h2>
-      <p class="hint">以基准为参考：<span class="legend equal">相同</span>
+      <h2>6. 对比源文本</h2>
+      <p class="hint">与源文本对比：<span class="legend equal">相同</span>
         <span class="legend replace">替换</span>
-        <span class="legend delete">漏识</span>
-        <span class="legend insert">多识</span>
+        <span class="legend delete">漏识（源文本有、识别结果没有）</span>
+        <span class="legend insert">多识（识别结果多出）</span>
       </p>
       <div id="compare" class="compare"></div>
 

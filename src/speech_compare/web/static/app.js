@@ -20,9 +20,7 @@
     state.providers = body.providers || [];
 
     const container = $("providers");
-    const baseline = $("baseline");
     container.innerHTML = "";
-    baseline.innerHTML = "";
 
     state.providers.forEach((provider) => {
       const label = document.createElement("label");
@@ -34,7 +32,6 @@
       box.value = provider.id;
       box.checked = provider.available;
       box.disabled = !provider.available;
-      box.addEventListener("change", refreshBaseline);
 
       const name = document.createElement("span");
       name.textContent = provider.label;
@@ -46,29 +43,7 @@
         label.append(note);
       }
       container.append(label);
-
-      if (provider.available) {
-        const option = document.createElement("option");
-        option.value = provider.id;
-        option.textContent = provider.label;
-        baseline.append(option);
-      }
     });
-
-    const preferred = state.providers.find((p) => p.id === "local_whisper" && p.available);
-    if (preferred) baseline.value = "local_whisper";
-  }
-
-  function refreshBaseline() {
-    const selected = selectedProviders();
-    const baseline = $("baseline");
-    const current = baseline.value;
-    [...baseline.options].forEach((option) => {
-      option.disabled = !selected.includes(option.value);
-    });
-    if (!selected.includes(current) && selected.length) {
-      baseline.value = selected.includes("local_whisper") ? "local_whisper" : selected[0];
-    }
   }
 
   function selectedProviders() {
@@ -157,13 +132,19 @@
       $("submithint").textContent = "请先选择/录制音频，或填入 URL";
       return;
     }
+    const referenceText = $("reference_text").value.trim();
+    if (!referenceText) {
+      $("submithint").textContent = "请先填写录音的源文本，用于对比计分";
+      $("reference_text").focus();
+      return;
+    }
 
     const form = new FormData();
     if (state.file) form.append("audio", state.file);
     if (url) form.append("url", url);
     form.append("providers", providers.join(","));
     form.append("language", $("language").value);
-    form.append("baseline", $("baseline").value);
+    form.append("reference_text", referenceText);
     form.append("strip_punct", $("strip_punct").checked ? "true" : "false");
 
     $("submit").disabled = true;
@@ -259,7 +240,7 @@
       const item = document.createElement("div");
       item.className = "compare-item";
       const header = document.createElement("header");
-      header.innerHTML = `<b>${labels[comparison.other] || comparison.other}</b>
+      header.innerHTML = `<b>${labels[comparison.provider] || comparison.provider}</b>
         <span>CER ${format(comparison.cer)}</span>
         <span>WER ${format(comparison.wer)}</span>
         <span>替换 ${comparison.substitutions}</span>
@@ -301,15 +282,18 @@
 
   function renderAlignment(report) {
     const table = $("alignment");
-    const others = report.comparisons.map((c) => c.other);
     const labels = LABELS();
-    table.querySelector("thead").innerHTML = `<tr><th>时间</th><th>基准（${
-      labels[report.baseline] || report.baseline
+    const anchor = report.alignment_anchor || "";
+    const others = report.comparisons
+      .map((c) => c.provider)
+      .filter((id) => id !== anchor);
+    table.querySelector("thead").innerHTML = `<tr><th>时间</th><th>时间轴参照（${
+      labels[anchor] || anchor || "—"
     }）</th>${others.map((id) => `<th>${labels[id] || id}</th>`).join("")}</tr>`;
     table.querySelector("tbody").innerHTML = report.alignment
       .map(
         (row) => `<tr><td class="time">${row.start.toFixed(1)}–${row.end.toFixed(1)}s</td>
-          <td>${escapeHtml(row.baseline_text)}</td>
+          <td>${escapeHtml(row.anchor_text)}</td>
           ${others.map((id) => `<td>${escapeHtml(row.others[id] || "")}</td>`).join("")}</tr>`
       )
       .join("");

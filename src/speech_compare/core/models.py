@@ -53,8 +53,9 @@ class DiffOp(BaseModel):
 
 
 class PairComparison(BaseModel):
-    baseline: str
-    other: str
+    """某个引擎的识别结果与录音源文本的对比计分。"""
+
+    provider: str
     cer: float | None = None
     wer: float | None = None
     hits: int = 0
@@ -68,7 +69,7 @@ class PairComparison(BaseModel):
 class AlignmentRow(BaseModel):
     start: float = 0.0
     end: float = 0.0
-    baseline_text: str = ""
+    anchor_text: str = ""
     others: dict[str, str] = Field(default_factory=dict)
 
 
@@ -85,8 +86,9 @@ class AudioInfo(BaseModel):
 class ComparisonReport(BaseModel):
     job_id: str
     audio: AudioInfo
-    baseline: str
+    reference_text: str = ""
     language: str | None = None
     results: list[ProviderResult] = Field(default_factory=list)
     comparisons: list[PairComparison] = Field(default_factory=list)
+    alignment_anchor: str = ""
     alignment: list[AlignmentRow] = Field(default_factory=list)

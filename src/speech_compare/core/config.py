@@ -21,7 +21,6 @@ class Settings(BaseSettings):
         "local_whisper,dashscope,xfyun,tencent,openai_like,mock",
         validation_alias="SPEECH_PROVIDERS",
     )
-    baseline: str = Field("local_whisper", validation_alias="SPEECH_BASELINE")
     language: str = Field("zh", validation_alias="SPEECH_LANGUAGE")
     provider_timeout: float = Field(60.0, validation_alias="SPEECH_PROVIDER_TIMEOUT")
     host: str = Field("127.0.0.1", validation_alias="SPEECH_HOST")

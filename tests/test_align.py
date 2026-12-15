@@ -16,7 +16,7 @@ def test_align_by_time_overlap():
     other = _tr("你好呀", (0.2, 4.8, "你好呀"))
     rows = align(base, {"x": other})
     assert len(rows) == 1
-    assert rows[0].baseline_text == "你好"
+    assert rows[0].anchor_text == "你好"
     assert rows[0].others["x"] == "你好呀"
 
 
@@ -31,7 +31,7 @@ def test_align_fallback_single_row():
     base = Transcript(text="你好世界")
     rows = align(base, {"x": Transcript(text="你好")})
     assert len(rows) == 1
-    assert rows[0].baseline_text == "你好世界"
+    assert rows[0].anchor_text == "你好世界"
     assert rows[0].others["x"] == "你好"
 
 
@@ -48,5 +48,5 @@ def test_align_partial_overlap_falls_back_to_best():
     other = _tr("X", (0.1, 2.1, "X"))
     rows = align(base, {"x": other})
     assert rows[0].others["x"] == "X"
-    # 第二个基准段没有任何重叠，退化为按比例切全文
+    # 第二个参照段没有任何重叠，退化为按比例切全文
     assert rows[1].others["x"] == ""

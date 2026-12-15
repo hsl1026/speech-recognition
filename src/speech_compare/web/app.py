@@ -77,17 +77,20 @@ def create_app(
         language = field("language") or None
         if language == "auto":
             language = None
-        baseline = field("baseline") or None
         strip_punct = field("strip_punct", "true").lower() not in ("false", "0", "no")
 
         uploaded = request.files.get("audio")
         url = field("url").strip()
+        if not ((uploaded and uploaded.filename) or url):
+            raise ApiError("请提供音频文件或音频 URL")
+        reference_text = field("reference_text").strip()
+        if not reference_text:
+            raise ApiError("请填写录音的源文本")
+
         if uploaded and uploaded.filename:
             path, filename, source = _save_upload(uploaded, settings)
-        elif url:
-            path, filename, source = _download(url, settings)
         else:
-            raise ApiError("请提供音频文件或音频 URL")
+            path, filename, source = _download(url, settings)
 
         # 同步校验一次可解码性，让明显的坏文件直接 400，而不是任务失败
         try:
@@ -102,7 +105,7 @@ def create_app(
                 filename=filename,
                 provider_ids=provider_ids or None,
                 language=language,
-                baseline=baseline,
+                reference_text=reference_text,
                 source=source,
                 strip_punct=strip_punct,
             )
@@ -236,7 +239,7 @@ def _to_csv(report) -> str:
     writer.writerow(
         ["provider", "status", "text", "cer", "wer", "latency_ms", "rtf", "chunks", "error"]
     )
-    scores = {c.other: c for c in report.comparisons}
+    scores = {c.provider: c for c in report.comparisons}
     for result in report.results:
         compare = scores.get(result.provider)
         writer.writerow(

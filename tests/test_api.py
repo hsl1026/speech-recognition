@@ -6,10 +6,12 @@ from speech_compare.core.config import Settings
 from speech_compare.web.app import create_app
 
 
+MOCK_TEXT = "这是一个用于演示的模拟语音识别结果它不调用任何外部服务"
+
+
 def _settings(tmp_dir, **kwargs) -> Settings:
     base = dict(
         providers="mock",
-        baseline="mock",
         data_dir=tmp_dir / "data",
         whisper_model_dir=str(tmp_dir / "models"),
     )
@@ -26,6 +28,7 @@ def client(tmp_dir):
 def _post_audio(client, path, **fields):
     with open(path, "rb") as handle:
         data = {"audio": (handle, "a.wav")}
+        fields.setdefault("reference_text", MOCK_TEXT)
         data.update({k: str(v) for k, v in fields.items()})
         return client.post("/api/jobs", data=data, content_type="multipart/form-data")
 
@@ -53,7 +56,7 @@ def test_list_providers(client):
 
 
 def test_create_and_poll_job(client, wav_fixture):
-    response = _post_audio(client, wav_fixture, providers="mock", baseline="mock")
+    response = _post_audio(client, wav_fixture, providers="mock", reference_text=MOCK_TEXT)
     assert response.status_code == 202
     job_id = response.get_json()["job_id"]
 
@@ -61,9 +64,23 @@ def test_create_and_poll_job(client, wav_fixture):
     assert body["status"] == "done"
     assert body["progress"] == 1.0
     report = body["report"]
+    assert report["reference_text"] == MOCK_TEXT
     assert report["results"][0]["provider"] == "mock"
     assert report["results"][0]["transcript"]["text"]
+    assert report["comparisons"][0]["provider"] == "mock"
+    assert report["comparisons"][0]["cer"] == 0.0
     assert report["audio"]["duration_seconds"] == pytest.approx(1.0, rel=0.05)
+
+
+def test_missing_reference_text_returns_400(client, wav_fixture):
+    with open(wav_fixture, "rb") as handle:
+        response = client.post(
+            "/api/jobs",
+            data={"audio": (handle, "a.wav"), "providers": "mock"},
+            content_type="multipart/form-data",
+        )
+    assert response.status_code == 400
+    assert "源文本" in response.get_json()["error"]["message"]
 
 
 def test_bad_audio_returns_400(client, tmp_dir):
@@ -84,7 +101,7 @@ def test_unsupported_extension_returns_400(client, wav_fixture):
     with open(wav_fixture, "rb") as handle:
         response = client.post(
             "/api/jobs",
-            data={"audio": (handle, "a.txt")},
+            data={"audio": (handle, "a.txt"), "reference_text": MOCK_TEXT},
             content_type="multipart/form-data",
         )
     assert response.status_code == 400
@@ -115,7 +132,7 @@ def test_export_json(client, wav_fixture):
     assert response.status_code == 200
     payload = response.get_json()
     assert payload["job_id"] == job_id
-    assert payload["baseline"] == "mock"
+    assert payload["reference_text"] == MOCK_TEXT
 
 
 def test_media_rejects_unknown_file(client):

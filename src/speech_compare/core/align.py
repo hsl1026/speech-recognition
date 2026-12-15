@@ -1,4 +1,4 @@
-"""分段对齐：把基准的分段作为行，按时间重叠取其它提供方对应的文本。"""
+"""分段对齐：把时间轴参照的分段作为行，按时间重叠取其它提供方对应的文本。"""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ def _overlap(a: Segment, b: Segment) -> float:
 
 
 def _slice_by_ratio(text: str, start: float, end: float, total: float) -> str:
-    """对比方没有时间戳时，按基准段的相对位置切它的全文。"""
+    """对比方没有时间戳时，按参照段的相对位置切它的全文。"""
     if not text or total <= 0:
         return text
     length = len(text)
@@ -40,28 +40,28 @@ def _text_for_window(
     return "".join(s.text for s in picked)
 
 
-def align(baseline: Transcript, others: dict[str, Transcript]) -> list[AlignmentRow]:
-    """生成对齐表。基准没有分段时退化为单行全文对比。"""
-    if not baseline.segments:
+def align(anchor: Transcript, others: dict[str, Transcript]) -> list[AlignmentRow]:
+    """生成对齐表。时间轴参照没有分段时退化为单行全文对比。"""
+    if not anchor.segments:
         return [
             AlignmentRow(
                 start=0.0,
                 end=0.0,
-                baseline_text=baseline.text,
+                anchor_text=anchor.text,
                 others={name: tr.text for name, tr in others.items()},
             )
         ]
 
-    total = max((s.end for s in baseline.segments), default=0.0) or float(
-        len(baseline.segments)
+    total = max((s.end for s in anchor.segments), default=0.0) or float(
+        len(anchor.segments)
     )
     rows: list[AlignmentRow] = []
-    for segment in baseline.segments:
+    for segment in anchor.segments:
         rows.append(
             AlignmentRow(
                 start=round(segment.start, 3),
                 end=round(segment.end, 3),
-                baseline_text=segment.text,
+                anchor_text=segment.text,
                 others={
                     name: _text_for_window(tr, segment.start, segment.end, total)
                     for name, tr in others.items()

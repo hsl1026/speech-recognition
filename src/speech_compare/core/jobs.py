@@ -47,7 +47,7 @@ class Job:
     filename: str
     source: str = "upload"
     language: str | None = None
-    baseline: str = ""
+    reference_text: str = ""
     provider_ids: list[str] = field(default_factory=list)
     strip_punct: bool = True
     status: str = "queued"
@@ -62,7 +62,6 @@ class Job:
             "job_id": self.id,
             "status": self.status,
             "progress": round(self.progress, 3),
-            "baseline": self.baseline,
             "error": self.error,
             "per_provider": {
                 name: {
@@ -95,10 +94,13 @@ class JobManager:
         filename: str,
         provider_ids: list[str] | None = None,
         language: str | None = None,
-        baseline: str | None = None,
+        reference_text: str,
         source: str = "upload",
         strip_punct: bool = True,
     ) -> Job:
+        reference = (reference_text or "").strip()
+        if not reference:
+            raise ValueError("请填写录音的源文本")
         pending = sum(1 for job in self._jobs.values() if job.status in ("queued", "running"))
         if pending >= self.settings.max_pending_jobs:
             raise RuntimeError("当前排队任务过多，请稍后再试")
@@ -113,7 +115,7 @@ class JobManager:
             filename=filename,
             source=source,
             language=language or self.settings.language or None,
-            baseline=baseline or self.settings.baseline,
+            reference_text=reference,
             provider_ids=selected,
             strip_punct=strip_punct,
         )
@@ -307,69 +309,59 @@ class JobManager:
 
     def _build_report(self, job: Job, audio_info: AudioInfo) -> ComparisonReport:
         ordered = [job.results[p] for p in job.provider_ids if p in job.results]
-        baseline = self._pick_baseline(job, ordered)
-        baseline_transcript = (
-            job.results[baseline].transcript if baseline and baseline in job.results else None
-        )
+        ok_results = [
+            r for r in ordered if r.status == "ok" and r.transcript is not None
+        ]
 
-        comparisons: list[PairComparison] = []
+        comparisons = [
+            self._compare(
+                job.reference_text,
+                result.transcript,
+                result.provider,
+                strip_punct=job.strip_punct,
+            )
+            for result in ok_results
+        ]
+
         alignment = []
-        if baseline_transcript is not None:
-            for result in ordered:
-                if result.provider == baseline or result.status != "ok" or result.transcript is None:
-                    continue
-                comparisons.append(
-                    self._compare(
-                        baseline_transcript,
-                        result.transcript,
-                        baseline,
-                        result.provider,
-                        strip_punct=job.strip_punct,
-                    )
-                )
+        anchor_id = ""
+        anchor = next(
+            (r for r in ok_results if r.transcript.segments),
+            ok_results[0] if ok_results else None,
+        )
+        if anchor is not None and anchor.transcript is not None:
+            anchor_id = anchor.provider
             others = {
                 r.provider: r.transcript
-                for r in ordered
-                if r.status == "ok" and r.transcript is not None and r.provider != baseline
+                for r in ok_results
+                if r.provider != anchor_id and r.transcript is not None
             }
-            alignment = align(baseline_transcript, others)
+            alignment = align(anchor.transcript, others)
 
         return ComparisonReport(
             job_id=job.id,
             audio=audio_info,
-            baseline=baseline or "",
+            reference_text=job.reference_text,
             language=job.language,
             results=ordered,
             comparisons=comparisons,
+            alignment_anchor=anchor_id,
             alignment=alignment,
         )
 
     @staticmethod
-    def _pick_baseline(job: Job, ordered: list[ProviderResult]) -> str | None:
-        requested = job.baseline
-        by_id = {r.provider: r for r in ordered}
-        if requested in by_id and by_id[requested].status == "ok":
-            return requested
-        for result in ordered:
-            if result.status == "ok":
-                return result.provider
-        return None
-
-    @staticmethod
     def _compare(
-        baseline: Transcript,
+        reference_text: str,
         other: Transcript,
-        baseline_id: str,
-        other_id: str,
+        provider_id: str,
         *,
         strip_punct: bool = True,
     ) -> PairComparison:
-        cer_result = cer(baseline.text, other.text, strip_punct=strip_punct)
-        wer_result = wer(baseline.text, other.text, strip_punct=strip_punct)
-        ops = diff_ops(baseline.text, other.text, strip_punct=strip_punct)
+        cer_result = cer(reference_text, other.text, strip_punct=strip_punct)
+        wer_result = wer(reference_text, other.text, strip_punct=strip_punct)
+        ops = diff_ops(reference_text, other.text, strip_punct=strip_punct)
         return PairComparison(
-            baseline=baseline_id,
-            other=other_id,
+            provider=provider_id,
             cer=cer_result.value,
             wer=wer_result.value,
             hits=cer_result.hits,
